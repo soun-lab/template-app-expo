@@ -41,6 +41,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/meu-produto"
           tar --exclude=.git -cf - . | tar -xf - -C "$RUNNER_TEMP/meu-produto"
+          git -C "$RUNNER_TEMP/meu-produto" init -q   # o actionlint só roda dentro de um repositório git
 
       - name: Rodar o init sem perguntas
         working-directory: ${{ runner.temp }}/meu-produto
@@ -51,7 +52,7 @@ jobs:
       - name: Nenhum marcador nem arquivo do template sobrou
         working-directory: ${{ runner.temp }}/meu-produto
         run: |
-          if grep -rnE 'template-app|templateapp|Template App|template:inicio' --exclude-dir=node_modules .; then
+          if grep -rnE 'template-app|templateapp|Template App|template:inicio' --exclude-dir=node_modules --exclude-dir=.git .; then
             echo "::error::Sobrou marcador do template depois do init."
             exit 1
           fi
