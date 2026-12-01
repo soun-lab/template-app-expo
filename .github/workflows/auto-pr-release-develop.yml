@@ -1,0 +1,16 @@
+name: auto-pr-release-develop
+
+# Push numa release_V* mantém aberto o PR release → develop, que publica em DEV quando mesclado.
+on:
+  push:
+    branches: ['release_V*']
+
+permissions:
+  contents: read
+
+jobs:
+  release-pr:
+    if: ${{ !github.event.repository.is_template }}
+    uses: soun-lab/workflows/.github/workflows/app-auto-pr-release-develop.yml@v1
+    secrets:
+      GH_PAT: ${{ secrets.GH_PAT }}

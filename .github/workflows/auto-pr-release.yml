@@ -1,0 +1,19 @@
+name: auto-pr-release
+
+# Push numa feature/** abre o PR para release_V<versão do package.json> (soun-lab/workflows).
+# Não roda no repositório de template, que não tem develop nem release.
+on:
+  push:
+    branches: ['feature/**']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: ${{ !github.event.repository.is_template }}
+    uses: soun-lab/workflows/.github/workflows/app-auto-pr-release.yml@v1
+    with:
+      app-dir: template-app
+    secrets:
+      GH_PAT: ${{ secrets.GH_PAT }}

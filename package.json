@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Só do template: npm run init prepara o repositório novo e apaga este arquivo.",
+  "scripts": {
+    "init": "node scripts/init.mjs"
+  }
+}

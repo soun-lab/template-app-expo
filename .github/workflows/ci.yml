@@ -1,0 +1,21 @@
+name: ci
+
+# Lint, typecheck, testes, expo-doctor e export web (soun-lab/workflows).
+# Só pull_request: o PR automático abre logo depois do push, e os pushes seguintes
+# disparam "synchronize". Jobs próprios do produto entram aqui, ao lado do "app".
+on:
+  pull_request:
+    branches: [develop, 'release_V*', main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    uses: soun-lab/workflows/.github/workflows/app-ci.yml@v1
+    with:
+      app-dir: template-app
