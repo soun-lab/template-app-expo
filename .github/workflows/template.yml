@@ -1,0 +1,77 @@
+name: template
+
+# Só do repositório de template (o init apaga este arquivo).
+# Cria um repositório novo numa cópia, roda o init e confere que ele nasce verde:
+# nenhum marcador sobra, as workflows geradas passam no actionlint e o app passa
+# em lint, typecheck e testes.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: template-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  novo-repo:
+    name: Repo novo pelo init
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: template-app/.nvmrc
+
+      # Repositório público: nenhuma chave escrita nos arquivos.
+      - name: Nenhuma chave escrita
+        run: |
+          padrao='AIza[0-9A-Za-z_-]{20,}|-----BEGIN|"type": *"service_account"|ghp_[0-9A-Za-z]{30,}|github_pat_'
+          if grep -rnE "$padrao" --exclude-dir=.git --exclude-dir=node_modules --exclude=template.yml .; then
+            echo "::error::Achei algo com cara de chave. Troque por secret ou variável."
+            exit 1
+          fi
+
+      - name: Copiar o template para um repositório novo
+        run: |
+          mkdir -p "$RUNNER_TEMP/meu-produto"
+          tar --exclude=.git -cf - . | tar -xf - -C "$RUNNER_TEMP/meu-produto"
+          git -C "$RUNNER_TEMP/meu-produto" init -q   # o actionlint só roda dentro de um repositório git
+
+      - name: Rodar o init sem perguntas
+        working-directory: ${{ runner.temp }}/meu-produto
+        run: >-
+          node scripts/init.mjs --yes --repo meu-produto --dir meu-app --name "Meu App"
+          --bundle com.exemplo.meuapp --owner conta-exemplo --codeowner @exemplo
+
+      - name: Nenhum marcador nem arquivo do template sobrou
+        working-directory: ${{ runner.temp }}/meu-produto
+        run: |
+          if grep -rnE 'template-app|templateapp|Template App|template:inicio' --exclude-dir=node_modules --exclude-dir=.git .; then
+            echo "::error::Sobrou marcador do template depois do init."
+            exit 1
+          fi
+          for f in scripts/init.mjs package.json .github/workflows/template.yml template-app; do
+            if [ -e "$f" ]; then echo "::error::$f devia ter sido apagado."; exit 1; fi
+          done
+          grep -q '"owner": "conta-exemplo"' meu-app/app.json
+          grep -q '^\* @exemplo$' .github/CODEOWNERS
+          grep -q 'app-dir: meu-app' .github/workflows/ci.yml
+          echo "Init ok."
+
+      - name: Workflows geradas (actionlint)
+        working-directory: ${{ runner.temp }}/meu-produto
+        run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.7 -color
+
+      - name: Lint, typecheck e testes do app gerado
+        working-directory: ${{ runner.temp }}/meu-produto/meu-app
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm test -- --ci

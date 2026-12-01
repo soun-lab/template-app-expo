@@ -1,0 +1,29 @@
+name: deploy-dev
+
+# Merge de release_V* → develop: APK pelo EAS (perfil preview), Firebase App Distribution
+# e PR release → main (soun-lab/workflows).
+on:
+  pull_request:
+    types: [closed]
+    branches: [develop]
+
+permissions:
+  contents: read
+
+# Enfileira e NÃO cancela: a build no EAS seguiria gastando cota.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ !github.event.repository.is_template }}
+    uses: soun-lab/workflows/.github/workflows/app-deploy-dev.yml@v1
+    with:
+      app-dir: template-app
+    secrets:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      GH_PAT: ${{ secrets.GH_PAT }}
+      FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+      FIREBASE_APP_ID_DEV: ${{ secrets.FIREBASE_APP_ID_DEV }}
+      API_ENV_KEY_DEV: ${{ secrets.API_ENV_KEY_DEV }}
