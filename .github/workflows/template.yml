@@ -21,8 +21,6 @@ jobs:
     name: Repo novo pelo init
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      NOVO: ${{ runner.temp }}/meu-produto
     steps:
       - uses: actions/checkout@v7
 
@@ -41,17 +39,17 @@ jobs:
 
       - name: Copiar o template para um repositório novo
         run: |
-          mkdir -p "$NOVO"
-          tar --exclude=.git -cf - . | tar -xf - -C "$NOVO"
+          mkdir -p "$RUNNER_TEMP/meu-produto"
+          tar --exclude=.git -cf - . | tar -xf - -C "$RUNNER_TEMP/meu-produto"
 
       - name: Rodar o init sem perguntas
-        working-directory: ${{ env.NOVO }}
+        working-directory: ${{ runner.temp }}/meu-produto
         run: >-
           node scripts/init.mjs --yes --repo meu-produto --dir meu-app --name "Meu App"
           --bundle com.exemplo.meuapp --owner conta-exemplo --codeowner @exemplo
 
       - name: Nenhum marcador nem arquivo do template sobrou
-        working-directory: ${{ env.NOVO }}
+        working-directory: ${{ runner.temp }}/meu-produto
         run: |
           if grep -rnE 'template-app|templateapp|Template App|template:inicio' --exclude-dir=node_modules .; then
             echo "::error::Sobrou marcador do template depois do init."
@@ -66,11 +64,11 @@ jobs:
           echo "Init ok."
 
       - name: Workflows geradas (actionlint)
-        working-directory: ${{ env.NOVO }}
+        working-directory: ${{ runner.temp }}/meu-produto
         run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.7 -color
 
       - name: Lint, typecheck e testes do app gerado
-        working-directory: ${{ env.NOVO }}/meu-app
+        working-directory: ${{ runner.temp }}/meu-produto/meu-app
         run: |
           npm ci
           npm run lint
