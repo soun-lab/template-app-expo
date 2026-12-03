@@ -114,6 +114,36 @@ describe('apiFetch', () => {
     );
     await expect(apiFetch('/v1/itens', { timeoutMs: 10 })).rejects.toMatchObject({ kind: 'timeout' });
   });
+
+  it.each([200, 500])('rede trava no corpo da resposta %i: vira ApiError timeout', async (status) => {
+    fetchMock.mockImplementation(async (_url: string, init: RequestInit) => ({
+      ...respond(status),
+      text: () =>
+        new Promise((_resolve, reject) =>
+          init.signal?.addEventListener('abort', () => reject(new Error('abort'))),
+        ),
+    }));
+    const error = await apiFetch('/v1/itens', { timeoutMs: 10 }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ kind: 'timeout' });
+  });
+
+  it.each([200, 500])('conexão cai no corpo da resposta %i: vira ApiError network', async (status) => {
+    fetchMock.mockResolvedValue({
+      ...respond(status),
+      text: () => Promise.reject(new TypeError('Network request failed')),
+    });
+    const error = await apiFetch('/v1/itens').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ kind: 'network' });
+  });
+
+  it('desliga o timeout depois de ler o corpo', async () => {
+    fetchMock.mockResolvedValue(respond(200, {}));
+    await apiFetch('/v1/itens', { timeoutMs: 10 });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(lastCall().init.signal?.aborted).toBe(false);
+  });
 });
 
 describe('getErrorMessage', () => {

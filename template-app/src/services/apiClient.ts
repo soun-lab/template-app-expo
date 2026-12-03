@@ -75,6 +75,7 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
+  let data: unknown = null;
   try {
     response = await fetch(`${API_URL}${path}`, {
       method,
@@ -82,6 +83,8 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     });
+    // O timeout continua ligado: a rede também pode travar no meio do corpo.
+    if (response.status !== 304) data = await readBody(response);
   } catch {
     throw controller.signal.aborted
       ? new ApiError('timeout', 'O servidor demorou para responder.')
@@ -94,7 +97,6 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
   if (response.status === 304) {
     return { status: 304, data: null, etag: responseEtag ?? etag ?? null, notModified: true };
   }
-  const data = await readBody(response);
   if (!response.ok) {
     const message = (data as { message?: unknown } | null)?.message;
     throw new ApiError(
